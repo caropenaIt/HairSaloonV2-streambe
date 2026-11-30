@@ -26,7 +26,7 @@ El perfil «Backend: administrador asignado» de VS Code carga este mismo archiv
 | `DATA_FILE_PATH` | Ruta opcional al JSON en desarrollo. En producción, el estado se almacena en PostgreSQL. |
 | `TRUST_PROXY` | Configurá el número de saltos confiables o las IP/rangos del proxy. Para Vercel, usá `1`; no uses `true`. |
 
-En producción, serví el frontend y la API por HTTPS. Las cookies usan `HttpOnly`, `SameSite=None` y `Secure`. Con el proxy de Netlify, el navegador solicita `/api` en el mismo origen del frontend y evita depender de cookies de terceros. Si configurás el frontend para llamar directamente a otro dominio, asegurate de que el navegador permita cookies entre esos sitios.
+En producción, serví la aplicación por HTTPS. Las cookies usan `HttpOnly`, `SameSite=None` y `Secure`; al estar el frontend y la API bajo el mismo dominio Vercel, las solicitudes `/api` no dependen de cookies de terceros.
 
 ## Roles y autenticación
 
@@ -76,19 +76,16 @@ En desarrollo, si no configurás `DATABASE_URL`, los datos siguen guardándose e
 
 La primera inicialización de una base vacía carga `src/data/db.json` como datos semilla. Una vez creada la fila inicial, los siguientes despliegues no sobrescriben los datos existentes. Si la aplicación ya tiene datos en un JSON distinto, configurá `DATABASE_URL` y `DATA_FILE_PATH` en `backend/.env`, conservá una copia del JSON y ejecutá `npm start` desde `backend/` antes de desplegar; el servidor crea el estado en la base desde ese archivo. Detené luego ese servidor local. No ejecutes este paso contra una base que ya contenga el estado que querés conservar.
 
-### Publicar el backend en Vercel
+### Publicar la aplicación completa en Vercel
 
 1. Creá una base PostgreSQL administrada, por ejemplo en Neon, y copiá la URL SSL de conexión.
-2. Importá el repositorio en Vercel y elegí `backend/` como **Root Directory**. El handler está en `backend/api/[...ruta].js`; `backend/vercel.json` establece su tiempo máximo.
-3. Configurá en Vercel las variables `DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ORIGINS` y `TRUST_PROXY=1`. Usá `NODE_ENV=production` si no lo establece el entorno. En `CORS_ORIGINS`, indicá el dominio HTTPS exacto de Netlify, sin barra final.
-4. Nombrá el proyecto Vercel `hairsaloonv2-backend` para que su dominio coincida con el proxy de `netlify.toml`. Si Vercel asigna otro dominio, actualizá el destino `/api/*` en ese archivo.
+2. En la configuración del proyecto Vercel, seleccioná la raíz del repositorio como **Root Directory**, no `backend/`. El handler compartido está en `api/[...ruta].js` y atiende las rutas `/api/*`; `vercel.json` configura la compilación de Vite y el fallback del SPA.
+3. Las dependencias del handler (`express`, `cors` y `pg`) están declaradas en el `package.json` raíz, que Vercel instala junto con las dependencias del frontend.
+4. Configurá en Vercel `DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ORIGINS` y `TRUST_PROXY=1`. Usá `NODE_ENV=production` si no lo establece el entorno. En `CORS_ORIGINS`, indicá el dominio HTTPS exacto del proyecto Vercel, sin barra final.
+5. Dejá `VITE_API_BASE_URL` sin configurar o establecela en `/api`. No uses una URL localhost ni el dominio de otro backend.
 
 Generá un secreto con `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`. No reutilices valores del ejemplo ni publiques el secreto.
 
-### Publicar el frontend en Netlify
-
-1. Importá el mismo repositorio en Netlify desde la raíz. `netlify.toml` configura `npm run build`, publica `dist` y reenvía `/api/*` a Vercel.
-2. Confirmá que el destino Vercel en `netlify.toml` coincide con el dominio asignado. El frontend usa `/api` como base por defecto; no necesita una URL absoluta.
-3. Verificá `https://<tu-sitio>.netlify.app/api/health`. Debería responder con `{ "ok": true, "servicio": "HairSaloon API" }`.
+Después del deploy, verificá `https://<tu-dominio-vercel>/api/health`. Debería responder con `{ "ok": true, "servicio": "HairSaloon API" }`. También podés comprobar `https://<tu-dominio-vercel>/api/profesionales`; esa ruta debe responder con el listado inicial.
 
 La API conserva el JSON como respaldo de desarrollo y datos iniciales, pero el despliegue de Vercel requiere `DATABASE_URL`. No uses un archivo local como almacenamiento de producción: el sistema de archivos de las funciones no es persistente. La base PostgreSQL debe estar disponible antes de la primera petición; en esa primera inicialización se crean las tablas y se copia el JSON semilla solo si todavía no existe estado.

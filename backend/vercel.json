@@ -1,7 +1,0 @@
-{
-  "functions": {
-    "api/[...ruta].js": {
-      "maxDuration": 10
-    }
-  }
-}

@@ -46,9 +46,8 @@ Los accesos son independientes y cada uno valida únicamente las cuentas de su r
 ## Pruebas y despliegue
 
 - `npm test` ejecuta las pruebas del proyecto desde la raíz.
-- El frontend se publica en Netlify y la API en Vercel. La configuración de `netlify.toml` envía `/api/*` al backend para que las cookies de sesión sigan siendo de mismo origen. Si la URL del proyecto Vercel no es `https://hairsaloonv2-backend.vercel.app`, actualizá el destino en ese archivo.
-- En Vercel, configurá `backend/` como directorio raíz del proyecto. En Netlify, usá la raíz del repositorio; `netlify.toml` configura el comando de compilación y `dist`.
+- El frontend y la API se despliegan juntos en Vercel desde la raíz del repositorio. `vercel.json` configura la compilación de Vite y el handler de `/api/*`.
 - El backend requiere una base PostgreSQL administrada (por ejemplo, Neon). En producción no utiliza `db.json`: al iniciar por primera vez, crea las tablas y carga el contenido de `backend/src/data/db.json` solo si la base todavía no tiene datos.
-- Configurá `DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ORIGINS` y `TRUST_PROXY` en Vercel. En Netlify, permití como origen exacto el dominio publicado del sitio. No guardes valores secretos en el repositorio.
+- Configurá `DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ORIGINS` y `TRUST_PROXY` en el proyecto Vercel. Incluí el dominio HTTPS exacto publicado en `CORS_ORIGINS` y mantené `VITE_API_BASE_URL` sin configurar o con el valor `/api`.
 
-Los pasos y variables de los dos despliegues están detallados en [backend/README.md](./backend/README.md).
+Los pasos y variables de despliegue están detallados en [backend/README.md](./backend/README.md).
