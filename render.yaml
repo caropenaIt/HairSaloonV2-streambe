@@ -21,9 +21,31 @@ services:
         fromDatabase:
           name: hairsaloon-db
           property: connectionString
-
+  - environments:
+  - name: Production
+    services:
+    - type: web
+      name: HairSaloonV2-streambe
+      runtime: node
+      repo: https://github.com/caropenaIt/HairSaloonV2-streambe
+      plan: free
+      envVars:
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: PORT
+        sync: false
+      - key: NODE_ENV
+        sync: false
+      region: oregon
+      buildCommand: npm install && npm run build
+      startCommand: npm run dev
+      autoDeployTrigger: commit
 databases:
   - name: hairsaloon-db
     plan: free
     databaseName: hairsaloon
     user: hairsaloon
+
+
