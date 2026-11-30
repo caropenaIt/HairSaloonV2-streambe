@@ -5,6 +5,7 @@ import authRoutes from './routes/auth.routes.js'
 import disponibilidadRoutes from './routes/disponibilidad.routes.js'
 import profesionalesRoutes from './routes/profesionales.routes.js'
 import turnosRoutes from './routes/turnos.routes.js'
+import { inicializarAlmacenamiento } from './services/agendaService.js'
 
 const app = express()
 const origenesPermitidos = new Set(config.origenesPermitidos)
@@ -28,6 +29,10 @@ app.use((req, res, next) => {
   }
 
   return next()
+})
+
+app.use((_req, _res, next) => {
+  inicializarAlmacenamiento().then(() => next()).catch(next)
 })
 
 app.get('/api/health', (_req, res) => {

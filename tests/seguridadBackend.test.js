@@ -81,7 +81,7 @@ describe('seguridad del backend', () => {
     expect(respuesta.cuerpo.mensaje).toBeDefined()
   })
 
-  it('cierra e invalida las sesiones de cliente y administrador', () => {
+  it('cierra e invalida las sesiones de cliente y administrador', async () => {
     const usuarios = [
       {
         id: 'cliente-cierre-prueba',
@@ -102,13 +102,15 @@ describe('seguridad del backend', () => {
       const solicitud = { headers: { cookie } }
       const respuesta = crearRespuestaPrueba()
 
-      expect(leerSesionDeSolicitud(solicitud)?.rol).toBe(usuario.rol)
+      await expect(leerSesionDeSolicitud(solicitud)).resolves.toMatchObject({
+        rol: usuario.rol,
+      })
 
-      cerrarSesionController(solicitud, respuesta)
+      await cerrarSesionController(solicitud, respuesta)
 
       expect(respuesta.codigo).toBe(200)
       expect(respuesta.encabezados['Set-Cookie']).toContain('; Max-Age=0; Path=/')
-      expect(leerSesionDeSolicitud(solicitud)).toBeNull()
+      await expect(leerSesionDeSolicitud(solicitud)).resolves.toBeNull()
     }
   })
 
@@ -138,11 +140,11 @@ describe('seguridad del backend', () => {
     }
   })
 
-  it('solo permite que una sesión administradora continúe por rutas admin', () => {
+  it('solo permite que una sesión administradora continúe por rutas admin', async () => {
     const respuestaSinSesion = crearRespuestaPrueba()
     let solicitudSinSesionAutorizada = false
 
-    requerirAutenticacion('administrador')(
+    await requerirAutenticacion('administrador')(
       { headers: {} },
       respuestaSinSesion,
       () => {
@@ -163,7 +165,7 @@ describe('seguridad del backend', () => {
     const respuestaCliente = crearRespuestaPrueba()
     let clienteAutorizado = false
 
-    requerirAutenticacion('administrador')(
+    await requerirAutenticacion('administrador')(
       solicitudCliente,
       respuestaCliente,
       () => {
@@ -184,7 +186,7 @@ describe('seguridad del backend', () => {
     const respuestaAdministrador = crearRespuestaPrueba()
     let administradorAutorizado = false
 
-    requerirAutenticacion('administrador')(
+    await requerirAutenticacion('administrador')(
       solicitudAdministrador,
       respuestaAdministrador,
       () => {
@@ -196,11 +198,11 @@ describe('seguridad del backend', () => {
     expect(solicitudAdministrador.usuario.rol).toBe('administrador')
   })
 
-  it('solo permite registrar otra cuenta desde una sesión administradora', () => {
+  it('solo permite registrar otra cuenta desde una sesión administradora', async () => {
     const respuestaSinSesion = crearRespuestaPrueba()
     let permitidaSinSesion = false
 
-    permitirRegistroAdministrador(
+    await permitirRegistroAdministrador(
       { headers: {} },
       respuestaSinSesion,
       () => {
@@ -220,7 +222,7 @@ describe('seguridad del backend', () => {
     const respuestaCliente = crearRespuestaPrueba()
     let permitidoCliente = false
 
-    permitirRegistroAdministrador(
+    await permitirRegistroAdministrador(
       { headers: { cookie: cookieCliente } },
       respuestaCliente,
       () => {
@@ -240,7 +242,7 @@ describe('seguridad del backend', () => {
     const solicitudAdministrador = { headers: { cookie: cookieAdministrador } }
     let permitidoAdministrador = false
 
-    permitirRegistroAdministrador(
+    await permitirRegistroAdministrador(
       solicitudAdministrador,
       crearRespuestaPrueba(),
       () => {

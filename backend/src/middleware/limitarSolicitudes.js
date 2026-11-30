@@ -1,6 +1,15 @@
+import {
+  consumirLimitePostgres,
+  usaPostgres,
+} from '../services/postgresService.js'
+
 const MAXIMA_CLAVES = 20000
 
-export function crearLimitadorSolicitudes({ maximo, ventanaMs }) {
+export function crearLimitadorSolicitudes({
+  maximo,
+  ventanaMs,
+  tipo = `${maximo}-${ventanaMs}`,
+}) {
   const registros = new Map()
   let ultimaLimpieza = 0
 
@@ -8,6 +17,25 @@ export function crearLimitadorSolicitudes({ maximo, ventanaMs }) {
     const ahora = Date.now()
     const clave = req.ip || 'origen-desconocido'
 
+    if (!usaPostgres()) {
+      return limitarEnMemoria(req, res, next, ahora, clave)
+    }
+
+    void consumirLimitePostgres({ tipo, ip: clave, maximo, ventanaMs })
+      .then((resultado) => {
+        if (!resultado.permitido) {
+          res.setHeader('Retry-After', String(resultado.segundosRestantes))
+          return res
+            .status(429)
+            .json({ mensaje: 'Demasiadas solicitudes. Intentá más tarde.' })
+        }
+
+        return next()
+      })
+      .catch(next)
+  }
+
+  function limitarEnMemoria(req, res, next, ahora, clave) {
     if (ahora - ultimaLimpieza >= 60000) {
       for (const [ip, registro] of registros) {
         if (registro.venceEn <= ahora) {

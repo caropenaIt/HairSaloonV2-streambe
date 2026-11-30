@@ -53,8 +53,8 @@ export function obtenerSesionController(req, res) {
   return res.json({ usuario: obtenerUsuarioSeguro(req.usuario) })
 }
 
-export function cerrarSesionController(req, res) {
-  const revocada = revocarSesionDeSolicitud(req)
+export async function cerrarSesionController(req, res) {
+  const revocada = await revocarSesionDeSolicitud(req)
   if (revocada === false) {
     return res.status(503).json({
       mensaje: 'No se pudo revocar la sesión. Intentá nuevamente más tarde.',

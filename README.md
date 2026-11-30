@@ -2,15 +2,13 @@
 
 Aplicación web para consultar profesionales y reservar turnos. Los clientes administran sus propias reservas y el personal administrador gestiona profesionales y la agenda global.
 
-Un remake pensando en un proyecto previo de reserva de turnos de peluquería de Hair Saloon para CoderHouse en 2024: https://caropenait.github.io/simulador-turnos-JS-CoderHouse-CaroPena/
-
 ## Tecnologías y lenguajes
 
 - **Frontend:** React 19, React Router 7 y Vite 8.
 - **Backend:** Node.js 22 o superior y Express 4, como API REST.
 - **Lenguajes y formatos:** JavaScript con módulos ES, JSX para los componentes React, CSS para los estilos, JSON para los datos y HTML como documento de entrada. El proyecto no usa TypeScript.
 - **Pruebas:** Vitest.
-- **Persistencia actual:** archivo JSON en el backend; no se requiere una base de datos externa.
+- **Persistencia:** JSON durante el desarrollo y PostgreSQL administrado en producción.
 
 ## Componentes principales
 
@@ -33,7 +31,7 @@ Se necesita Node.js 22 o superior. Ejecutá el frontend y el backend en terminal
 
 1. En la raíz del proyecto, ejecutá `npm install` y después `npm run dev`. Vite publica la aplicación en `http://localhost:5173`.
 2. En `backend/`, ejecutá `npm install`. Copiá `backend/.env.example` como `backend/.env`, editá las variables de administración y ejecutá `npm run dev` (recarga al cambiar archivos) o `npm start`.
-3. Abrí la dirección que muestra Vite. El frontend usa por defecto la API en `http://localhost:3001/api`.
+3. Abrí la dirección que muestra Vite. El frontend usa `/api` y Vite reenvía esas solicitudes al backend en `http://localhost:3001`.
 
 El perfil de depuración «Backend: administrador asignado» en VS Code también carga `backend/.env`. No publiques ese archivo ni sus credenciales. La guía completa de variables y despliegue está en [backend/README.md](./backend/README.md).
 
@@ -47,9 +45,10 @@ Los accesos son independientes y cada uno valida únicamente las cuentas de su r
 
 ## Pruebas y despliegue
 
-- `npm run build` genera la versión de producción del frontend en `dist/`.
 - `npm test` ejecuta las pruebas del proyecto desde la raíz.
-- Netlify aloja el frontend mediante la configuración de `netlify.toml`. Definí `VITE_API_BASE_URL` con la URL HTTPS del backend y el sufijo `/api`; la variable se incorpora durante la publicación.
-- El backend debe desplegarse como un servicio Node persistente con almacenamiento persistente para el JSON y una sola instancia. No se debe ejecutar como función efímera de Netlify: el archivo de datos y el bloqueo de instancia requieren disco persistente.
+- El frontend se publica en Netlify y la API en Vercel. La configuración de `netlify.toml` envía `/api/*` al backend para que las cookies de sesión sigan siendo de mismo origen. Si la URL del proyecto Vercel no es `https://hairsaloonv2-backend.vercel.app`, actualizá el destino en ese archivo.
+- En Vercel, configurá `backend/` como directorio raíz del proyecto. En Netlify, usá la raíz del repositorio; `netlify.toml` configura el comando de compilación y `dist`.
+- El backend requiere una base PostgreSQL administrada (por ejemplo, Neon). En producción no utiliza `db.json`: al iniciar por primera vez, crea las tablas y carga el contenido de `backend/src/data/db.json` solo si la base todavía no tiene datos.
+- Configurá `DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ORIGINS` y `TRUST_PROXY` en Vercel. En Netlify, permití como origen exacto el dominio publicado del sitio. No guardes valores secretos en el repositorio.
 
-Para secretos, CORS, cookies, persistencia y el resto de los requisitos de producción, consultá [backend/README.md](./backend/README.md).
+Los pasos y variables de los dos despliegues están detallados en [backend/README.md](./backend/README.md).

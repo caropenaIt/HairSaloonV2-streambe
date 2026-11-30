@@ -119,6 +119,28 @@ describe('separación de roles de autenticación', () => {
     ).rejects.toMatchObject({ status: 401 })
   })
 
+  it('valida una sesión firmada al cargarse en otra instancia', async () => {
+    const primeraInstancia = await cargarServicioAuth()
+    const cookie = primeraInstancia
+      .crearCookieSesion({
+        id: 'cliente-persistente',
+        nombre: 'Cliente',
+        correo: correoCliente,
+        rol: 'cliente',
+      })
+      .split(';')[0]
+
+    vi.resetModules()
+    const segundaInstancia = await import('../backend/src/services/authService.js')
+
+    await expect(
+      segundaInstancia.leerSesionDeSolicitud({ headers: { cookie } })
+    ).resolves.toMatchObject({
+      id: 'cliente-persistente',
+      rol: 'cliente',
+    })
+  })
+
   it('crea una cuenta administradora con nombre, correo y contraseña', async () => {
     const { registrarCuentaAdministrador, registrarAdministrador } =
       await cargarServicioAuth()

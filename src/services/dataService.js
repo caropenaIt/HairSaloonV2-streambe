@@ -4,7 +4,7 @@ import { validarTurno } from '../utils/validaciones'
 
 export const CLAVE_PERSISTENCIA = 'unisexHairSaloonDatos'
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api'
+  import.meta.env.VITE_API_BASE_URL || '/api'
 
 function clonarDatosIniciales() {
   return JSON.parse(JSON.stringify(datosIniciales))

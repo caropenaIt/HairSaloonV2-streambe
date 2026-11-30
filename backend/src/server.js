@@ -4,7 +4,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import app from './app.js'
 import { config } from './config/index.js'
+import { inicializarAlmacenamiento } from './services/agendaService.js'
 import { adquirirBloqueoInstancia } from './services/instanciaUnicaService.js'
+import { usaPostgres } from './services/postgresService.js'
 
 async function asegurarArchivoDatos(rutaDatos) {
   const rutaDatosIniciales = fileURLToPath(new URL('./data/db.json', import.meta.url))
@@ -19,6 +21,14 @@ async function asegurarArchivoDatos(rutaDatos) {
 }
 
 async function iniciarServidor() {
+  if (usaPostgres()) {
+    await inicializarAlmacenamiento()
+    app.listen(config.puerto, () => {
+      console.log(`Backend ejecutándose en el puerto ${config.puerto}`)
+    })
+    return
+  }
+
   const rutaDatos = fileURLToPath(config.archivoDatos)
   await mkdir(path.dirname(rutaDatos), { recursive: true })
   const liberarBloqueo = await adquirirBloqueoInstancia(`${rutaDatos}.lock`)

@@ -3,6 +3,13 @@ import { readFile, rename, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { config } from '../config/index.js'
 import {
+  actualizarEstadoPostgres,
+  inicializarPostgres,
+  leerEstadoPostgres,
+  usaPostgres,
+} from './postgresService.js'
+import datosIniciales from '../data/db.json' with { type: 'json' }
+import {
   normalizarProfesional,
   validarCamposPermitidos,
   validarTurno,
@@ -10,8 +17,36 @@ import {
 
 const datosPath = fileURLToPath(config.archivoDatos)
 let colaOperaciones = Promise.resolve()
+let inicializacionAlmacenamiento
+
+export function inicializarAlmacenamiento() {
+  if (!usaPostgres()) {
+    return Promise.resolve()
+  }
+
+  if (!inicializacionAlmacenamiento) {
+    inicializacionAlmacenamiento = (async () => {
+      let datosSemilla = datosIniciales
+      if (process.env.DATA_FILE_PATH?.trim()) {
+        datosSemilla = JSON.parse(await readFile(datosPath, 'utf8'))
+      }
+
+      await inicializarPostgres(datosSemilla)
+    })().catch((error) => {
+      inicializacionAlmacenamiento = undefined
+      throw error
+    })
+  }
+
+  return inicializacionAlmacenamiento
+}
 
 async function leerBase() {
+  if (usaPostgres()) {
+    await inicializarAlmacenamiento()
+    return leerEstadoPostgres(datosIniciales)
+  }
+
   const contenido = await readFile(datosPath, 'utf8')
   return JSON.parse(contenido)
 }
@@ -33,6 +68,11 @@ function ejecutarOperacion(operacion) {
 
 function actualizarBase(operacion) {
   return ejecutarOperacion(async () => {
+    if (usaPostgres()) {
+      await inicializarAlmacenamiento()
+      return actualizarEstadoPostgres(datosIniciales, operacion)
+    }
+
     const base = await leerBase()
     const resultado = await operacion(base)
     await guardarBase(base)

@@ -2,10 +2,16 @@ import {
   createHash,
   createHmac,
   randomBytes,
+  randomUUID,
   scryptSync,
   timingSafeEqual,
 } from 'node:crypto'
 import { config } from '../config/index.js'
+import {
+  revocarSesionPostgres,
+  sesionEstaRevocada,
+  usaPostgres,
+} from './postgresService.js'
 import {
   obtenerAdministradorPorCorreo,
   obtenerClientePorCorreo,
@@ -21,7 +27,7 @@ import {
 const DURACION_SESION_SEGUNDOS = 60 * 60 * 8
 const NOMBRE_COOKIE_SESION = 'hairSaloonSesion'
 const MAXIMA_SESIONES_REVOCADAS = 20000
-let secretoSesionActual = `${config.secretoSesion}:${randomBytes(32).toString('hex')}`
+const secretoSesionActual = config.secretoSesion
 const sesionesRevocadas = new Map()
 
 function crearUsuarioSeguro(usuario) {
@@ -83,6 +89,7 @@ function crearTokenSesion(usuario) {
       correo: usuario.correo,
       rol: usuario.rol,
       exp: Math.floor(Date.now() / 1000) + DURACION_SESION_SEGUNDOS,
+      jti: randomUUID(),
     })
   ).toString('base64url')
   const firma = createHmac('sha256', secretoSesionActual)
@@ -91,7 +98,7 @@ function crearTokenSesion(usuario) {
   return `${contenido}.${firma}`
 }
 
-function obtenerSesion(token) {
+async function obtenerSesion(token) {
   if (typeof token !== 'string') {
     return null
   }
@@ -108,32 +115,38 @@ function obtenerSesion(token) {
     return null
   }
 
+  let sesion
   try {
-    const sesion = JSON.parse(Buffer.from(contenido, 'base64url').toString('utf8'))
-    if (
-      typeof sesion.sub !== 'string' ||
-      !['administrador', 'cliente'].includes(sesion.rol) ||
-      !Number.isInteger(sesion.exp) ||
-      sesion.exp <= Math.floor(Date.now() / 1000)
-    ) {
-      return null
-    }
-
-    limpiarSesionesRevocadas()
-    const huella = createHash('sha256').update(token).digest('hex')
-    if (sesionesRevocadas.has(huella)) {
-      return null
-    }
-
-    return {
-      id: sesion.sub,
-      nombre: sesion.nombre,
-      correo: sesion.correo,
-      rol: sesion.rol,
-      venceEn: sesion.exp,
-    }
+    sesion = JSON.parse(Buffer.from(contenido, 'base64url').toString('utf8'))
   } catch {
     return null
+  }
+
+  if (
+    typeof sesion.sub !== 'string' ||
+    !['administrador', 'cliente'].includes(sesion.rol) ||
+    !Number.isInteger(sesion.exp) ||
+    typeof sesion.jti !== 'string' ||
+    sesion.exp <= Math.floor(Date.now() / 1000)
+  ) {
+    return null
+  }
+
+  limpiarSesionesRevocadas()
+  const revocada = usaPostgres()
+    ? await sesionEstaRevocada(sesion.jti, sesion.exp)
+    : sesionesRevocadas.has(sesion.jti)
+  if (revocada) {
+    return null
+  }
+
+  return {
+    id: sesion.sub,
+    nombre: sesion.nombre,
+    correo: sesion.correo,
+    rol: sesion.rol,
+    venceEn: sesion.exp,
+    identificador: sesion.jti,
   }
 }
 
@@ -265,28 +278,33 @@ export function borrarCookieSesion() {
   return `${NOMBRE_COOKIE_SESION}=; Max-Age=0; Path=/; HttpOnly; SameSite=${config.cookieSameSite}${atributosSeguros}`
 }
 
-export function leerSesionDeSolicitud(solicitud) {
+export async function leerSesionDeSolicitud(solicitud) {
   const token = leerTokenDeSolicitud(solicitud)
 
   return token ? obtenerSesion(token) : null
 }
 
-export function revocarSesionDeSolicitud(solicitud) {
+export async function revocarSesionDeSolicitud(solicitud) {
   const token = leerTokenDeSolicitud(solicitud)
-  const sesion = token ? obtenerSesion(token) : null
+  const sesion = token ? await obtenerSesion(token) : null
 
   if (!token || !sesion) {
     return
+  }
+
+  if (usaPostgres()) {
+    return revocarSesionPostgres(
+      sesion.identificador,
+      sesion.venceEn,
+      MAXIMA_SESIONES_REVOCADAS
+    )
   }
 
   if (sesionesRevocadas.size >= MAXIMA_SESIONES_REVOCADAS) {
     return false
   }
 
-  sesionesRevocadas.set(
-    createHash('sha256').update(token).digest('hex'),
-    sesion.venceEn
-  )
+  sesionesRevocadas.set(sesion.identificador, sesion.venceEn)
   return true
 }
 
