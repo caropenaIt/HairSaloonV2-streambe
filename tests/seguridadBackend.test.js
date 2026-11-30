@@ -15,6 +15,7 @@ import {
   cerrarSesionController,
   iniciarSesionClienteController,
 } from '../backend/src/controllers/authController.js'
+import app from '../backend/src/app.js'
 
 function crearRespuestaPrueba() {
   return {
@@ -36,6 +37,31 @@ function crearRespuestaPrueba() {
 }
 
 describe('seguridad del backend', () => {
+  it('permite operaciones del mismo origen y bloquea escrituras de otros sitios', async () => {
+    const servidor = await new Promise((resolver) => {
+      const instancia = app.listen(0, '127.0.0.1', () => resolver(instancia))
+    })
+    const origen = `http://127.0.0.1:${servidor.address().port}`
+
+    try {
+      const respuestaMismoOrigen = await fetch(`${origen}/api/auth/sesion`, {
+        method: 'DELETE',
+        headers: { Origin: origen },
+      })
+      const respuestaOtroOrigen = await fetch(`${origen}/api/auth/sesion`, {
+        method: 'DELETE',
+        headers: { Origin: 'https://otro-sitio.example' },
+      })
+
+      expect(respuestaMismoOrigen.status).toBe(200)
+      expect(respuestaOtroOrigen.status).toBe(403)
+    } finally {
+      await new Promise((resolver, rechazar) => {
+        servidor.close((error) => (error ? rechazar(error) : resolver()))
+      })
+    }
+  })
+
   it('limita solicitudes repetidas de una misma IP', () => {
     const limitar = crearLimitadorSolicitudes({
       maximo: 1,

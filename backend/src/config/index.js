@@ -8,13 +8,20 @@ const administradorCorreo = process.env.ADMIN_EMAIL
 const administradorContrasena = process.env.ADMIN_PASSWORD
 const rutaDatos = process.env.DATA_FILE_PATH?.trim()
 const databaseUrl = process.env.DATABASE_URL?.trim()
-const origenesPermitidos = (
-  process.env.CORS_ORIGINS ||
-  'http://localhost:5173,http://127.0.0.1:5173'
-)
+const origenesConfigurados = (process.env.CORS_ORIGINS || '')
   .split(',')
   .map((origen) => origen.trim())
   .filter(Boolean)
+const origenesDesarrollo = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+]
+const origenesPermitidos = [
+  ...new Set([
+    ...origenesConfigurados,
+    ...(!enProduccion ? origenesDesarrollo : []),
+  ]),
+]
 const valorProxyConfiable = process.env.TRUST_PROXY?.trim()
 
 if (valorProxyConfiable?.toLowerCase() === 'true') {
@@ -63,15 +70,12 @@ if (
   throw new Error('ADMIN_EMAIL debe ser un correo válido.')
 }
 
-if (enProduccion && !process.env.CORS_ORIGINS) {
-  throw new Error('CORS_ORIGINS es obligatoria en producción.')
-}
-
 if (enProduccion && !databaseUrl) {
   throw new Error('DATABASE_URL es obligatoria en producción.')
 }
 
 export const config = {
+  enProduccion,
   puerto: Number(process.env.PORT) || 3001,
   archivoDatos: rutaDatos
     ? pathToFileURL(resolve(rutaDatos))

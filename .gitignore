@@ -11,7 +11,12 @@ node_modules
 dist
 dist-ssr
 *.local
+.env
+.env.*
+!.env.example
 /backend/.env
+/backend/.env.*
+!/backend/.env.example
 backend/src/data/db.json.lock
 
 # Editor directories and files

@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: hairsaloon
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm --prefix backend ci --omit=dev && npm run build
+    startCommand: npm --prefix backend start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: hairsaloon-db
+          property: connectionString
+
+databases:
+  - name: hairsaloon-db
+    plan: free
+    databaseName: hairsaloon
+    user: hairsaloon

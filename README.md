@@ -46,8 +46,8 @@ Los accesos son independientes y cada uno valida únicamente las cuentas de su r
 ## Pruebas y despliegue
 
 - `npm test` ejecuta las pruebas del proyecto desde la raíz.
-- El frontend y la API se despliegan juntos en Vercel desde la raíz del repositorio. `vercel.json` configura la compilación de Vite y el handler de `/api/*`.
-- El backend requiere una base PostgreSQL administrada (por ejemplo, Neon). En producción no utiliza `db.json`: al iniciar por primera vez, crea las tablas y carga el contenido de `backend/src/data/db.json` solo si la base todavía no tiene datos.
-- Configurá `DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ORIGINS` y `TRUST_PROXY` en el proyecto Vercel. Incluí el dominio HTTPS exacto publicado en `CORS_ORIGINS` y mantené `VITE_API_BASE_URL` sin configurar o con el valor `/api`.
+- El frontend y el backend se despliegan juntos en un Web Service de Render. [render.yaml](./render.yaml) define el servicio, PostgreSQL, los comandos de build/start y el health check.
+- Express sirve el frontend compilado y la API desde el mismo origen; el cliente usa `/api` sin configurar otra URL.
+- PostgreSQL almacena los datos en producción. En su primera inicialización, carga `backend/src/data/db.json` solo si la base aún no tiene datos.
 
-Los pasos y variables de despliegue están detallados en [backend/README.md](./backend/README.md).
+Los pasos y advertencias sobre los planes gratuitos están en [backend/README.md](./backend/README.md).

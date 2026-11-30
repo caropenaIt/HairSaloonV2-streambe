@@ -21,12 +21,12 @@ El perfil «Backend: administrador asignado» de VS Code carga este mismo archiv
 | `ADMIN_EMAIL` | Correo reservado para el acceso de la cuenta administradora inicial. Debe acompañarse de `ADMIN_PASSWORD`; es obligatorio en producción. |
 | `ADMIN_PASSWORD` | Contraseña de la cuenta inicial, de al menos 12 caracteres. Es obligatoria junto con `ADMIN_EMAIL` en producción. |
 | `SESSION_SECRET` | Secreto de sesión de al menos 32 caracteres; obligatorio en producción. En desarrollo, si se omite, se genera uno nuevo al iniciar el proceso. |
-| `CORS_ORIGINS` | Orígenes frontend permitidos, separados por comas y sin rutas ni barras finales. Obligatoria en producción; en desarrollo, por defecto permite `http://localhost:5173` y `http://127.0.0.1:5173`. |
+| `CORS_ORIGINS` | Lista opcional de orígenes frontend externos, separados por comas y sin rutas ni barras finales. La aplicación permite solicitudes del mismo origen automáticamente. |
 | `DATABASE_URL` | URL de conexión PostgreSQL; obligatoria en producción. Usá la URL SSL/pooler que provea el servicio administrado. |
 | `DATA_FILE_PATH` | Ruta opcional al JSON en desarrollo. En producción, el estado se almacena en PostgreSQL. |
-| `TRUST_PROXY` | Configurá el número de saltos confiables o las IP/rangos del proxy. Para Vercel, usá `1`; no uses `true`. |
+| `TRUST_PROXY` | Número de saltos confiables del proxy inverso. En Render usá `1`; no uses `true`. |
 
-En producción, serví la aplicación por HTTPS. Las cookies usan `HttpOnly`, `SameSite=None` y `Secure`; al estar el frontend y la API bajo el mismo dominio Vercel, las solicitudes `/api` no dependen de cookies de terceros.
+En producción, serví la aplicación por HTTPS. Las cookies usan `HttpOnly`, `SameSite=None` y `Secure`. El frontend y la API se publican desde el mismo servicio y origen de Render, por lo que la sesión no depende de cookies de terceros ni de CORS entre dominios.
 
 ## Roles y autenticación
 
@@ -38,7 +38,7 @@ En producción, serví la aplicación por HTTPS. Las cookies usan `HttpOnly`, `S
 
 Las cuentas registradas se guardan en `usuarios` o `administradores` dentro del estado persistido, con la contraseña almacenada mediante scrypt y sal. La identidad de la cuenta inicial proviene de las variables de entorno.
 
-La sesión se transporta en una cookie `HttpOnly` con duración de ocho horas. El token se firma con `SESSION_SECRET`; su revocación y los límites de solicitudes se almacenan en PostgreSQL cuando se usa el backend serverless.
+La sesión se transporta en una cookie `HttpOnly` con duración de ocho horas. El token se firma con `SESSION_SECRET`; su revocación y los límites de solicitudes se guardan en PostgreSQL.
 
 El inicio de sesión permite hasta 10 intentos por IP cada 15 minutos. Cada tipo de registro permite hasta 3 cuentas por IP cada hora.
 
@@ -72,20 +72,16 @@ Aunque un administrador puede gestionar cualquier turno, solo un cliente puede r
 
 ## Persistencia y despliegue
 
-En desarrollo, si no configurás `DATABASE_URL`, los datos siguen guardándose en `src/data/db.json`. En producción, el backend usa PostgreSQL y mantiene el estado de la aplicación en una fila JSONB. Las escrituras bloquean esa fila dentro de una transacción, conservando las reglas actuales de reservas y evitando que dos solicitudes confirmen el mismo horario. Las revocaciones de sesión y los límites de intentos también se guardan en PostgreSQL para que funcionen entre instancias de funciones.
+En desarrollo, si no configurás `DATABASE_URL`, los datos siguen guardándose en `src/data/db.json`. En producción, el backend usa PostgreSQL y mantiene el estado de la aplicación en una fila JSONB. Las escrituras bloquean esa fila dentro de una transacción, conservando las reglas actuales de reservas y evitando que dos solicitudes confirmen el mismo horario. Las revocaciones de sesión y los límites de intentos también se guardan en PostgreSQL.
 
 La primera inicialización de una base vacía carga `src/data/db.json` como datos semilla. Una vez creada la fila inicial, los siguientes despliegues no sobrescriben los datos existentes. Si la aplicación ya tiene datos en un JSON distinto, configurá `DATABASE_URL` y `DATA_FILE_PATH` en `backend/.env`, conservá una copia del JSON y ejecutá `npm start` desde `backend/` antes de desplegar; el servidor crea el estado en la base desde ese archivo. Detené luego ese servidor local. No ejecutes este paso contra una base que ya contenga el estado que querés conservar.
 
-### Publicar la aplicación completa en Vercel
+### Publicar la aplicación completa en Render
 
-1. Creá una base PostgreSQL administrada, por ejemplo en Neon, y copiá la URL SSL de conexión.
-2. En la configuración del proyecto Vercel, seleccioná la raíz del repositorio como **Root Directory**, no `backend/`. El handler compartido está en `api/[...ruta].js` y atiende las rutas `/api/*`; `vercel.json` configura la compilación de Vite y el fallback del SPA.
-3. Las dependencias del handler (`express`, `cors` y `pg`) están declaradas en el `package.json` raíz, que Vercel instala junto con las dependencias del frontend.
-4. Configurá en Vercel `DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ORIGINS` y `TRUST_PROXY=1`. Usá `NODE_ENV=production` si no lo establece el entorno. En `CORS_ORIGINS`, indicá el dominio HTTPS exacto del proyecto Vercel, sin barra final.
-5. Dejá `VITE_API_BASE_URL` sin configurar o establecela en `/api`. No uses una URL localhost ni el dominio de otro backend.
+1. Subí el repositorio a GitHub y en Render elegí **New → Blueprint**, conectando ese repositorio. Render detecta el archivo `render.yaml` de la raíz.
+2. Revisá los recursos que propone: el Web Service `hairsaloon` y PostgreSQL `hairsaloon-db`. El blueprint selecciona planes gratuitos para facilitar la primera publicación.
+3. Al sincronizar el Blueprint, ingresá `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el formulario privado de Render. No pongas esos valores en `render.yaml`, en GitHub ni en el chat. Render genera `SESSION_SECRET` y conecta automáticamente `DATABASE_URL` con la base.
+4. El build instala las dependencias de ambas partes, compila Vite y arranca Express con el `PORT` que Render inyecta. Express sirve tanto `dist/` como las rutas `/api`; el health check configurado es `/api/health`.
+5. Esperá que el deploy aparezca como **Live** y verificá `https://<servicio>.onrender.com/api/health` y `https://<servicio>.onrender.com/api/profesionales`.
 
-Generá un secreto con `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`. No reutilices valores del ejemplo ni publiques el secreto.
-
-Después del deploy, verificá `https://<tu-dominio-vercel>/api/health`. Debería responder con `{ "ok": true, "servicio": "HairSaloon API" }`. También podés comprobar `https://<tu-dominio-vercel>/api/profesionales`; esa ruta debe responder con el listado inicial.
-
-La API conserva el JSON como respaldo de desarrollo y datos iniciales, pero el despliegue de Vercel requiere `DATABASE_URL`. No uses un archivo local como almacenamiento de producción: el sistema de archivos de las funciones no es persistente. La base PostgreSQL debe estar disponible antes de la primera petición; en esa primera inicialización se crean las tablas y se copia el JSON semilla solo si todavía no existe estado.
+El plan gratuito de Render puede suspender el Web Service cuando queda inactivo y su PostgreSQL gratuito expira a los 30 días. Es adecuado para validar el deploy, pero **no para conservar datos de producción**. Antes de usar datos reales de forma continua, elegí planes pagos compatibles para el Web Service y PostgreSQL desde Render y verificá sus límites y costos.

@@ -23,7 +23,7 @@ async function asegurarArchivoDatos(rutaDatos) {
 async function iniciarServidor() {
   if (usaPostgres()) {
     await inicializarAlmacenamiento()
-    app.listen(config.puerto, () => {
+    app.listen(config.puerto, '0.0.0.0', () => {
       console.log(`Backend ejecutándose en el puerto ${config.puerto}`)
     })
     return
@@ -35,7 +35,7 @@ async function iniciarServidor() {
   let servidor
   try {
     await asegurarArchivoDatos(rutaDatos)
-    servidor = app.listen(config.puerto)
+    servidor = app.listen(config.puerto, '0.0.0.0')
   } catch (error) {
     await liberarBloqueo()
     throw error
