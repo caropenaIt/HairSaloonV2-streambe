@@ -46,8 +46,8 @@ Los accesos son independientes y cada uno valida únicamente las cuentas de su r
 ## Pruebas y despliegue
 
 - `npm test` ejecuta las pruebas del proyecto desde la raíz.
-- El frontend y el backend se despliegan juntos en un Web Service de Render. [render.yaml](./render.yaml) define el servicio, PostgreSQL, los comandos de build/start y el health check.
-- Express sirve el frontend compilado y la API desde el mismo origen; el cliente usa `/api` sin configurar otra URL.
+- El frontend y el backend se despliegan juntos en **un** Web Service de Render. Express sirve `dist/` y `/api` desde el mismo origen; el cliente usa `/api` sin otra URL.
+- [render.yaml](./render.yaml) define el servicio `HairSaloonV2-streambe`, PostgreSQL `hairsaloon-db`, Node 22, `build`/`start` y el health check `/api/health`.
 - PostgreSQL almacena los datos en producción. En su primera inicialización, carga `backend/src/data/db.json` solo si la base aún no tiene datos.
 
-Los pasos y advertencias sobre los planes gratuitos están en [backend/README.md](./backend/README.md).
+La guía de variables, Blueprint, panel de Render y fallos habituales del backend está en [backend/README.md](./backend/README.md).

@@ -78,10 +78,58 @@ La primera inicialización de una base vacía carga `src/data/db.json` como dato
 
 ### Publicar la aplicación completa en Render
 
-1. Subí el repositorio a GitHub y en Render elegí **New → Blueprint**, conectando ese repositorio. Render detecta el archivo `render.yaml` de la raíz.
-2. Revisá los recursos que propone: el Web Service `hairsaloon` y PostgreSQL `hairsaloon-db`. El blueprint selecciona planes gratuitos para facilitar la primera publicación.
-3. Al sincronizar el Blueprint, ingresá `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el formulario privado de Render. No pongas esos valores en `render.yaml`, en GitHub ni en el chat. Render genera `SESSION_SECRET` y conecta automáticamente `DATABASE_URL` con la base.
-4. El build instala las dependencias de ambas partes, compila Vite y arranca Express con el `PORT` que Render inyecta. Express sirve tanto `dist/` como las rutas `/api`; el health check configurado es `/api/health`.
-5. Esperá que el deploy aparezca como **Live** y verificá `https://<servicio>.onrender.com/api/health` y `https://<servicio>.onrender.com/api/profesionales`.
+El backend no se publica como un servicio aparte. Un único Web Service (raíz del repositorio) instala frontend y backend, compila Vite y arranca Express. Express sirve `dist/` y `/api` en el mismo origen.
 
-El plan gratuito de Render puede suspender el Web Service cuando queda inactivo y su PostgreSQL gratuito expira a los 30 días. Es adecuado para validar el deploy, pero **no para conservar datos de producción**. Antes de usar datos reales de forma continua, elegí planes pagos compatibles para el Web Service y PostgreSQL desde Render y verificá sus límites y costos.
+#### Opción A: Blueprint (`render.yaml`)
+
+1. Subí el repositorio a GitHub y en Render elegí **New → Blueprint**. Render lee `render.yaml` en la raíz.
+2. Confirmá los recursos: Web Service `HairSaloonV2-streambe` y PostgreSQL `hairsaloon-db`. Si el servicio ya existe con ese nombre, el Blueprint actualiza ese servicio (no crees un segundo Web Service).
+3. Al sincronizar, ingresá `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el formulario privado de Render. La contraseña debe tener al menos 12 caracteres. No pongas esos valores en `render.yaml`, en GitHub ni en el chat.
+4. Render genera `SESSION_SECRET`, fija `NODE_ENV=production`, `TRUST_PROXY=1`, `NODE_VERSION=22.12.0` y conecta `DATABASE_URL` con la base. **No definas `PORT`**: Render lo inyecta solo.
+5. Esperá **Live** y comprobá `https://<servicio>.onrender.com/api/health` y `https://<servicio>.onrender.com/api/profesionales`.
+
+#### Opción B: Web Service creado a mano
+
+Si el servicio ya está en el panel, alinealo con esto (Root Directory vacío / raíz del repo):
+
+| Campo | Valor |
+|---|---|
+| Runtime | Node |
+| Node version | `22.12.0` o superior (`NODE_VERSION`) |
+| Build Command | `npm ci --include=dev && npm --prefix backend ci --omit=dev && npm run build` |
+| Start Command | `npm --prefix backend start` |
+| Health Check Path | `/api/health` |
+
+Variables del servicio:
+
+| Variable | Valor |
+|---|---|
+| `NODE_ENV` | `production` |
+| `TRUST_PROXY` | `1` (nunca `true`: el proceso no arranca) |
+| `SESSION_SECRET` | al menos 32 caracteres; podés generar uno en Render |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | cuenta administradora inicial |
+| `DATABASE_URL` | Internal Database URL de Postgres (conectá el servicio a la base desde el panel). Si usás la URL externa, agregá `?sslmode=no-verify` |
+| `PORT` | no la cargues; Render la asigna |
+
+No uses `npm run dev` ni `npm start` de la raíz: eso levanta Vite, no Express, y el health check `/api/health` falla.
+
+#### Qué hace el proceso en Render
+
+1. **Build:** instala dependencias de la raíz (incluye Vite, que está en `devDependencies`) y de `backend/`, y corre `npm run build` para generar `dist/`.
+2. **Start:** `node src/server.js` dentro de `backend/`. Con `NODE_ENV=production` exige `DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAIL` y `ADMIN_PASSWORD`. Escucha en `0.0.0.0` y en el `PORT` de Render.
+3. **Health check:** `GET /api/health` pasa por la inicialización de PostgreSQL. Si la base no conecta, el deploy no queda Live.
+
+#### Fallos habituales del backend en Render
+
+| Síntoma | Causa probable | Qué revisar |
+|---|---|---|
+| Health check 404 o timeout | Start Command es `npm run dev` o el Root Directory es `backend/` | Start: `npm --prefix backend start`; Root Directory vacío |
+| Crash al iniciar: `DATABASE_URL es obligatoria` | Falta Postgres o `NODE_ENV=production` sin URL | Vinculá la base y `DATABASE_URL` |
+| Crash: `SESSION_SECRET` / `ADMIN_*` | Secretos no cargados o contraseña < 12 | Environment del servicio |
+| Crash: `TRUST_PROXY no admite "true"` | `TRUST_PROXY=true` | Cambiá a `1` |
+| Crash de `pg` / certificado SSL | URL externa sin SSL compatible | Internal URL, o `sslmode=no-verify` en la externa |
+| Build falla por Vite / `vite: not found` | `npm ci` omitió `devDependencies` | Usá el Build Command del Blueprint (`--include=dev`) |
+| Build o start por versión de Node | Runtime menor a 22.12 | `NODE_VERSION=22.12.0` |
+| Sitio caído tras inactividad | Plan gratuito del Web Service | El primer request puede tardar en despertar el servicio |
+
+El plan gratuito puede suspender el Web Service cuando queda inactivo y su PostgreSQL gratuito expira a los 30 días. Sirve para validar el deploy, no para conservar datos reales. Antes de usar datos continuos, pasá el Web Service y PostgreSQL a planes pagos y verificá límites y costos.

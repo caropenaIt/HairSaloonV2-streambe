@@ -124,6 +124,16 @@
       "especialidad": "Colorista",
       "clienteNombre": "Ana Gómez",
       "estado": "cancelado"
+    },
+    {
+      "clienteNombre": "Carolina Alejandra",
+      "profesionalId": 1,
+      "dia": "Martes",
+      "hora": "15:00",
+      "id": 4,
+      "clienteId": "a3fbd390-adf4-4d99-8d10-509ae4b89c18",
+      "especialidad": "Barbería",
+      "estado": "confirmado"
     }
   ],
   "usuarios": [
@@ -139,6 +149,6 @@
   "administradores": [],
   "configuracion": {
     "ultimoIdProfesional": 6,
-    "ultimoIdTurno": 3
+    "ultimoIdTurno": 4
   }
 }

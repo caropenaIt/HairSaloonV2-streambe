@@ -1,12 +1,17 @@
+# Un solo Web Service: Express sirve la API y el frontend compilado.
+# El Root Directory en Render debe ser la raíz del repositorio (no backend/).
 services:
   - type: web
-    name: hairsaloon
+    name: HairSaloonV2-streambe
     runtime: node
     plan: free
+    region: oregon
     buildCommand: npm ci --include=dev && npm --prefix backend ci --omit=dev && npm run build
     startCommand: npm --prefix backend start
     healthCheckPath: /api/health
     envVars:
+      - key: NODE_VERSION
+        value: 22.12.0
       - key: NODE_ENV
         value: production
       - key: TRUST_PROXY
@@ -21,31 +26,8 @@ services:
         fromDatabase:
           name: hairsaloon-db
           property: connectionString
-  - environments:
-  - name: Production
-    services:
-    - type: web
-      name: HairSaloonV2-streambe
-      runtime: node
-      repo: https://github.com/caropenaIt/HairSaloonV2-streambe
-      plan: free
-      envVars:
-      - key: ADMIN_PASSWORD
-        sync: false
-      - key: ADMIN_EMAIL
-        sync: false
-      - key: PORT
-        sync: false
-      - key: NODE_ENV
-        sync: false
-      region: oregon
-      buildCommand: npm install && npm run build
-      startCommand: npm run dev
-      autoDeployTrigger: commit
 databases:
   - name: hairsaloon-db
     plan: free
     databaseName: hairsaloon
     user: hairsaloon
-
-
