@@ -22,7 +22,7 @@ El perfil «Backend: administrador asignado» de VS Code carga este mismo archiv
 | `ADMIN_PASSWORD` | Contraseña de la cuenta inicial, de al menos 12 caracteres. Es obligatoria junto con `ADMIN_EMAIL` en producción. |
 | `SESSION_SECRET` | Secreto de sesión de al menos 32 caracteres; obligatorio en producción. En desarrollo, si se omite, se genera uno nuevo al iniciar el proceso. |
 | `CORS_ORIGINS` | Lista opcional de orígenes frontend externos, separados por comas y sin rutas ni barras finales. La aplicación permite solicitudes del mismo origen automáticamente. |
-| `DATABASE_URL` | URL de conexión PostgreSQL; obligatoria en producción. Usá la URL SSL/pooler que provea el servicio administrado. |
+| `DATABASE_URL` | URL de conexión PostgreSQL; obligatoria en producción. En Render usá **Internal Database URL** del PostgreSQL vinculado. No copies el ejemplo de `.env.example`. |
 | `DATA_FILE_PATH` | Ruta opcional al JSON en desarrollo. En producción, el estado se almacena en PostgreSQL. |
 | `TRUST_PROXY` | Número de saltos confiables del proxy inverso. En Render usá `1`; no uses `true`. |
 
@@ -128,6 +128,7 @@ No uses `npm run dev` como Start Command: eso levanta Vite, no Express, y el hea
 | Crash al iniciar: `DATABASE_URL es obligatoria` | Falta Postgres o `NODE_ENV=production` sin URL | Vinculá la base y `DATABASE_URL` |
 | Crash: `SESSION_SECRET` / `ADMIN_*` | Secretos no cargados o contraseña < 12 | Environment del servicio |
 | Crash: `TRUST_PROXY no admite "true"` | `TRUST_PROXY=true` | Cambiá a `1` |
+| `connect ENOENT .../.s.PGSQL.5432` | `DATABASE_URL` es el ejemplo (`usuario:contrasena@host/base`), no la base de Render | PostgreSQL → Connections → **Internal Database URL**. Misma región que el Web Service |
 | Crash de `pg` / certificado SSL | URL externa sin SSL compatible | Internal URL, o `sslmode=no-verify` en la externa |
 | Build falla por Vite / `vite: not found` | `npm ci` omitió `devDependencies` | Usá el Build Command del Blueprint (`--include=dev`) |
 | Build o start por versión de Node | Runtime menor a 22.12 | `NODE_VERSION=22.12.0` |

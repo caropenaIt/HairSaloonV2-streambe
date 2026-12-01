@@ -2,13 +2,68 @@ import { Pool } from 'pg'
 import { config } from '../config/index.js'
 import datosSemilla from '../data/db.json' with { type: 'json' }
 
+function crearConfiguracionPool(databaseUrl, enProduccion) {
+  let url
+  try {
+    url = new URL(databaseUrl)
+  } catch {
+    throw new Error(
+      'DATABASE_URL no es una URL válida. En Render copiá Internal Database URL (PostgreSQL → Connections), no el ejemplo de .env.example.'
+    )
+  }
+
+  if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') {
+    throw new Error('DATABASE_URL debe empezar con postgres:// o postgresql://.')
+  }
+
+  const hostname = url.hostname.trim()
+  const usuario = decodeURIComponent(url.username)
+  const contrasena = decodeURIComponent(url.password)
+  const base = decodeURIComponent(
+    url.pathname.replace(/^\/+/, '').split('/')[0] || ''
+  )
+  const sslmode = (url.searchParams.get('sslmode') || '').toLowerCase()
+
+  if (!hostname || hostname.startsWith('/')) {
+    throw new Error(
+      'DATABASE_URL no tiene un host TCP. No copies el ejemplo de .env.example. Pegá la Internal Database URL de Render (host tipo dpg-xxxxx).'
+    )
+  }
+
+  if (
+    hostname === 'host' ||
+    (usuario === 'usuario' && contrasena === 'contrasena')
+  ) {
+    throw new Error(
+      'DATABASE_URL todavía tiene el ejemplo de .env.example. En Render: PostgreSQL → Connections → Internal Database URL.'
+    )
+  }
+
+  if (!usuario || !base) {
+    throw new Error('DATABASE_URL debe incluir usuario y nombre de base.')
+  }
+
+  const usaSsl =
+    sslmode === 'require' ||
+    sslmode === 'no-verify' ||
+    sslmode === 'prefer' ||
+    (enProduccion && hostname.endsWith('.render.com'))
+
+  return {
+    host: hostname,
+    port: Number(url.port) || 5432,
+    user: usuario,
+    password: contrasena,
+    database: base,
+    max: 1,
+    idleTimeoutMillis: 10000,
+    connectionTimeoutMillis: 5000,
+    ssl: usaSsl ? { rejectUnauthorized: false } : false,
+  }
+}
+
 const pool = config.databaseUrl
-  ? new Pool({
-      connectionString: config.databaseUrl,
-      max: 1,
-      idleTimeoutMillis: 10000,
-      connectionTimeoutMillis: 5000,
-    })
+  ? new Pool(crearConfiguracionPool(config.databaseUrl, config.enProduccion))
   : null
 
 let inicializacionEnCurso
