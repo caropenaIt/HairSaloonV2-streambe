@@ -8,7 +8,9 @@
   },
   "scripts": {
     "dev": "vite",
+    "postinstall": "npm --prefix backend install --omit=dev",
     "build": "vite build",
+    "start": "npm --prefix backend start",
     "test": "vitest run"
   },
   "dependencies": {

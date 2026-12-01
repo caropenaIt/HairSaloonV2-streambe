@@ -97,7 +97,7 @@ Si el servicio ya está en el panel, alinealo con esto (Root Directory vacío / 
 | Runtime | Node |
 | Node version | `22.12.0` o superior (`NODE_VERSION`) |
 | Build Command | `npm ci --include=dev && npm --prefix backend ci --omit=dev && npm run build` |
-| Start Command | `npm --prefix backend start` |
+| Start Command | `npm start` |
 | Health Check Path | `/api/health` |
 
 Variables del servicio:
@@ -111,19 +111,20 @@ Variables del servicio:
 | `DATABASE_URL` | Internal Database URL de Postgres (conectá el servicio a la base desde el panel). Si usás la URL externa, agregá `?sslmode=no-verify` |
 | `PORT` | no la cargues; Render la asigna |
 
-No uses `npm run dev` ni `npm start` de la raíz: eso levanta Vite, no Express, y el health check `/api/health` falla.
+No uses `npm run dev` como Start Command: eso levanta Vite, no Express, y el health check `/api/health` falla. `npm start` en la raíz ahora arranca el backend.
 
 #### Qué hace el proceso en Render
 
 1. **Build:** instala dependencias de la raíz (incluye Vite, que está en `devDependencies`) y de `backend/`, y corre `npm run build` para generar `dist/`.
-2. **Start:** `node src/server.js` dentro de `backend/`. Con `NODE_ENV=production` exige `DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAIL` y `ADMIN_PASSWORD`. Escucha en `0.0.0.0` y en el `PORT` de Render.
+2. **Start:** `npm start` en la raíz ejecuta Express (`backend/src/server.js`). Con `NODE_ENV=production` exige `DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAIL` y `ADMIN_PASSWORD`. Escucha en `0.0.0.0` y en el `PORT` de Render.
 3. **Health check:** `GET /api/health` pasa por la inicialización de PostgreSQL. Si la base no conecta, el deploy no queda Live.
 
 #### Fallos habituales del backend en Render
 
 | Síntoma | Causa probable | Qué revisar |
 |---|---|---|
-| Health check 404 o timeout | Start Command es `npm run dev` o el Root Directory es `backend/` | Start: `npm --prefix backend start`; Root Directory vacío |
+| `Cannot find package 'cors'` (u `express` / `pg`) | El build solo instaló la raíz y no `backend/` | El `postinstall` de la raíz instala el backend; volvé a desplegar. Start: `npm start` |
+| Health check 404 o timeout | Start Command es `npm run dev` o el Root Directory es `backend/` | Start: `npm start`; Root Directory vacío |
 | Crash al iniciar: `DATABASE_URL es obligatoria` | Falta Postgres o `NODE_ENV=production` sin URL | Vinculá la base y `DATABASE_URL` |
 | Crash: `SESSION_SECRET` / `ADMIN_*` | Secretos no cargados o contraseña < 12 | Environment del servicio |
 | Crash: `TRUST_PROXY no admite "true"` | `TRUST_PROXY=true` | Cambiá a `1` |

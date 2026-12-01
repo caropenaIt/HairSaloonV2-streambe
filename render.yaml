@@ -7,7 +7,7 @@ services:
     plan: free
     region: oregon
     buildCommand: npm ci --include=dev && npm --prefix backend ci --omit=dev && npm run build
-    startCommand: npm --prefix backend start
+    startCommand: npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
