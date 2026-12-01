@@ -71,7 +71,9 @@ if (
 }
 
 if (enProduccion && !databaseUrl) {
-  throw new Error('DATABASE_URL es obligatoria en producción.')
+  throw new Error(
+    'DATABASE_URL es obligatoria en producci?n. En Render: PostgreSQL > Connections > copia "Internal Database URL" y config?rala en el Web Service, o despliega con render.yaml/Blueprint para enlazarla autom?ticamente.'
+  )
 }
 
 export const config = {

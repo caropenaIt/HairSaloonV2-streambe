@@ -22,6 +22,8 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      # Render inyecta la Internal Database URL de la base definida abajo.
+      # Si configur?s el servicio manualmente, copi? PostgreSQL > Connections > Internal Database URL.
       - key: DATABASE_URL
         fromDatabase:
           name: hairsaloon-db

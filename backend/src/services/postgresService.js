@@ -2,13 +2,33 @@ import { Pool } from 'pg'
 import { config } from '../config/index.js'
 import datosSemilla from '../data/db.json' with { type: 'json' }
 
+function esValorDeEjemplo(databaseUrl) {
+  const valor = String(databaseUrl || '').trim().toLowerCase()
+  return (
+    !valor ||
+    valor === 'database_url' ||
+    valor.includes('usuario:contrasena@host') ||
+    valor.includes('user:password@host') ||
+    valor.includes('postgres://host/') ||
+    valor.includes('postgresql://host/')
+  )
+}
+
 function crearConfiguracionPool(databaseUrl, enProduccion) {
+  const valor = String(databaseUrl || '').trim()
+
+  if (esValorDeEjemplo(valor)) {
+    throw new Error(
+      'DATABASE_URL no est? configurada correctamente. En Render: PostgreSQL > Connections > copia "Internal Database URL" y p?gala en la variable de entorno DATABASE_URL del Web Service. No uses el ejemplo de .env.example.'
+    )
+  }
+
   let url
   try {
-    url = new URL(databaseUrl)
+    url = new URL(valor)
   } catch {
     throw new Error(
-      'DATABASE_URL no es una URL válida. En Render copiá Internal Database URL (PostgreSQL → Connections), no el ejemplo de .env.example.'
+      'DATABASE_URL no es una URL v?lida. Debe verse como postgresql://usuario:contrase?a@dpg-xxxxx-a/base. En Render copia "Internal Database URL" desde PostgreSQL > Connections.'
     )
   }
 
@@ -26,16 +46,19 @@ function crearConfiguracionPool(databaseUrl, enProduccion) {
 
   if (!hostname || hostname.startsWith('/')) {
     throw new Error(
-      'DATABASE_URL no tiene un host TCP. No copies el ejemplo de .env.example. Pegá la Internal Database URL de Render (host tipo dpg-xxxxx).'
+      'DATABASE_URL no tiene un host TCP v?lido. En Render usa la "Internal Database URL" de PostgreSQL > Connections (host tipo dpg-xxxxx-a).'
     )
   }
 
-  if (
-    hostname === 'host' ||
-    (usuario === 'usuario' && contrasena === 'contrasena')
-  ) {
+  if (hostname === 'host' || hostname.includes('host.example') || hostname === 'tu-host') {
     throw new Error(
-      'DATABASE_URL todavía tiene el ejemplo de .env.example. En Render: PostgreSQL → Connections → Internal Database URL.'
+      'DATABASE_URL tiene un host de ejemplo. En Render: PostgreSQL > Connections > copia "Internal Database URL".'
+    )
+  }
+
+  if (usuario === 'usuario' && contrasena === 'contrasena') {
+    throw new Error(
+      'DATABASE_URL todav?a tiene credenciales de ejemplo. En Render: PostgreSQL > Connections > copia "Internal Database URL".'
     )
   }
 
